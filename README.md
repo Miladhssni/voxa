@@ -5,6 +5,7 @@ Use it for essays, code, and talking to your AI. You speak about 3x faster than 
 
 This is a personal fork of [bennettc1213/voxa](https://github.com/bennettc1213/voxa) with a few additions:
 
+- **Persian (Farsi) dictation** — pick `Persian (فارسی)` in Settings → Language, or use Auto-detect. AI clean-up keeps Persian text in Persian; say «خط جدید» / «پاراگراف جدید» / «اینتر بزن» for new lines and Enter.
 - **SOCKS5 proxy support** — Settings → Network lets you route Groq transcription and AI clean-up through any SOCKS5 proxy (host, port, optional username/password, DNS-through-proxy toggle, Test proxy button).
 - **Offline-safe fonts** — Space Grotesk is bundled with the app instead of loaded from Google Fonts.
 - **Tidier Settings** — Maintenance row replaces the raw permission block, clearer AI clean-up label, proxy status in the footer.
@@ -17,7 +18,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in this custom build.
 
 ## Features
 
-Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("2, actually 3") · Smart lists · Voice commands ("new line", "press enter") · Command Mode ("Hey Voxa, make this formal") · Styles · Dictionary · Snippets · Any language · Mic picker · Usage bar · SOCKS5 proxy
+Hold to talk · Hands-free (double-tap to lock) · Auto clean-up · Backtrack ("2, actually 3") · Smart lists · Voice commands ("new line", "press enter") · Command Mode ("Hey Voxa, make this formal") · Styles · Dictionary · Snippets · Any language (incl. Persian) · Mic picker · Usage bar · SOCKS5 proxy
 
 ## Setup (2 minutes)
 
