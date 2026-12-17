@@ -7,7 +7,7 @@ Custom fork of [bennettc1213/voxa](https://github.com/bennettc1213/voxa).
 ### Added
 - **Persian (Farsi) dictation**: new `Persian (فارسی)` language option, Persian-aware AI clean-up and Command Mode prompts (keeps output in Persian / original language on auto), Persian voice commands (خط جدید، پاراگراف جدید، اینتر بزن), and Unicode-safe dictionary, snippet and wake-phrase matching for Persian script.
 - **SOCKS5 proxy support** in Settings → Network: on/off toggle, host, port, optional username and password, DNS-through-proxy (socks5h) toggle, and a **Test proxy** button.
-- Proxy defaults to `127.0.0.1:10810` (Arman VPN) and is enabled out of the box.
+- Proxy defaults to `127.0.0.1:10810` (Arman VPN) and is enabled out of the box. Arman VPN is a free, open-source SOCKS5 VPN client you can download from its repo: https://github.com/armanlife/arman-vpn-client
 - Footer status shows the active proxy (`Via SOCKS5 host:port`).
 
 ### Changed
