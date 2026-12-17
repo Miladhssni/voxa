@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Voxa Dictation</title>
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url('fonts/space-grotesk-latin-ext.woff2') format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Space Grotesk';font-style:normal;font-weight:300 700;font-display:swap;src:url('fonts/space-grotesk-latin.woff2') format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 /* VOICE: calm, exact desktop utility — a tool that disappears into your workflow.
    IDEA: a studio talkback console: one big push-to-talk key, a level meter, a log tape.
    PICTURE: the yellow talk key with a live waveform strip across the console.
@@ -59,7 +59,7 @@ main{padding:clamp(20px,3vw,40px);max-width:1040px;width:100%}
     <button data-v="snips">Snippets</button>
     <button data-v="settings">Settings</button>
   </nav>
-  <div class="foot"><div><span class="dot" id="engDot"></span><span id="engLbl">Checking…</span></div><div class="mute" id="keyLbl"></div></div>
+  <div class="foot"><div><span class="dot" id="engDot"></span><span id="engLbl">Checking…</span></div><div class="mute" id="pxLbl"></div><div class="mute" id="keyLbl"></div></div>
 </aside>
 <main>
 <div id="banner"></div>
@@ -227,9 +227,17 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
     <div>
       <label class="tog"><input type="checkbox" id="hands">Hands-free: double-tap the talk key to lock recording on, tap once to stop</label>
       <label class="tog"><input type="checkbox" id="autoPaste">Paste into the active app</label>
-      <label class="tog"><input type="checkbox" id="aiClean">AI clean-up with Claude</label>
+      <label class="tog"><input type="checkbox" id="aiClean">AI clean-up: removes filler and fixes punctuation</label>
       <label class="tog"><input type="checkbox" id="notify">Notify when text is pasted</label>
     </div>
+    <h2>Network</h2>
+    <label class="tog" style="grid-column:1/-1"><input type="checkbox" id="pxOn">Route Groq requests through a SOCKS5 proxy</label>
+    <label class="f">Proxy host<input id="pxHost" placeholder="127.0.0.1" autocomplete="off"></label>
+    <label class="f">Port<input id="pxPort" type="number" min="1" max="65535" placeholder="1080"></label>
+    <label class="f">Username (optional)<input id="pxUser" autocomplete="off"></label>
+    <label class="f">Password (optional)<input id="pxPass" type="password" autocomplete="off"></label>
+    <label class="tog" style="grid-column:1/-1"><input type="checkbox" id="pxDns">Resolve DNS through the proxy (recommended)</label>
+    <div class="btnrow"><button id="pxTest">Test proxy</button></div>
     <h2>Usage</h2>
     <div class="usage" id="usageSet" style="grid-column:1/-1;margin:0">
       <div class="ur"><span>Last hour</span><div class="bar"><i id="shBar"></i></div><em id="shTxt"></em></div>
@@ -237,10 +245,9 @@ code{font-size:13px;background:var(--plane);padding:2px 6px;border-radius:6px;ov
       <div class="ustats" id="ustats"></div>
       <small>Counts audio sent to Groq (free tier: 7,200 s/hour, 28,800 s/day; your plan may differ). The limit is a rolling window, so room frees up as your oldest dictations age out.</small>
     </div>
-    <h2>Desktop access</h2>
-    <div class="perm" id="perms"></div>
-    <div class="btnrow"><button id="permBtn">Grant access</button><button id="manageBtn">Manage permissions</button><button id="openDir">Open Voxa folder</button><button id="micRef">Refresh microphones</button><button id="testPaste">Test paste in 3s</button></div>
-    <p class="mute small" style="grid-column:1/-1" id="dirLbl"></p>
+    <h2>Maintenance</h2>
+    <div class="btnrow" style="margin-top:0"><button id="openDir">Open Voxa folder</button><button id="micRef">Refresh microphones</button><button id="testPaste">Test paste in 3s</button></div>
+    <p class="mute small" style="grid-column:1/-1;margin:0" id="dirLbl"></p>
     <h2>Diagnostics</h2><pre id="dbg" class="mute small" style="grid-column:1/-1;white-space:pre-wrap;margin:0">Nothing logged yet.</pre>
   </div>
 </section>
@@ -261,7 +268,7 @@ const MODES=[
  {id:'raw',n:'Raw',d:'Exactly what the engine heard. No AI.',p:''}];
 const isWin=()=>plat==='win32';
 let D=null,sample=null,dict=null,plat='',home='',dir='',full=false,engineOk=false,regKey='';
-let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
+let st={cfg:{engine:'groq',groqKey:'',localCmd:'whisper-cli -m "%USERPROFILE%\\whisper\\ggml-base.en.bin" -f "{file}" -nt -np',hotkey:'CmdOrCtrl+Shift+Space',holdKeys:['ControlLeft','AltLeft'],mic:'',mode:'clean',autoPaste:true,aiClean:true,notify:false,custom:'Write like a confident founder: short sentences, no fluff.',wake:'Voxa',lang:'en',hands:true,proxy:{on:true,host:'127.0.0.1',port:10810,user:'',pass:'',dns:true}},hist:[],dict:[{from:'claude code',to:'Claude Code'},{from:'n eight n',to:'n8n'},{from:'go high level',to:'GoHighLevel'}],snips:[{trigger:'my booking link',text:'You can grab a time that works for you here: https://cal.com/your-link'}]};
 let phase='idle',t0=0,rec=null,liveTxt='',finals='';
 
 /* ---------- storage ---------- */
@@ -318,7 +325,16 @@ function bindSettings(){const c=st.cfg;
  
  $('#customTxt').onchange=()=>{c.custom=$('#customTxt').value;save()};
  for(const k of ['autoPaste','aiClean','notify'])$('#'+k).onchange=()=>{c[k]=$('#'+k).checked;save()};$('#hands').onchange=()=>{c.hands=$('#hands').checked;save();startWatcher()}
- $('#micSel').onchange=()=>{c.mic=$('#micSel').value;save();startWatcher()};$('#micRef').onclick=()=>startWatcher();renderMics()}
+ $('#micSel').onchange=()=>{c.mic=$('#micSel').value;save();startWatcher()};$('#micRef').onclick=()=>startWatcher();renderMics();
+ const px=c.proxy||(c.proxy={on:true,host:'127.0.0.1',port:10810,user:'',pass:'',dns:true});
+ $('#pxOn').checked=!!px.on;$('#pxDns').checked=px.dns!==false;$('#pxHost').value=px.host||'';$('#pxPort').value=px.port||'';$('#pxUser').value=px.user||'';$('#pxPass').value=px.pass||'';
+ $('#pxHost').onchange=()=>{px.host=$('#pxHost').value.trim();save();status()};
+ $('#pxPort').onchange=()=>{px.port=$('#pxPort').value.trim().replace(/\D/g,'');save();status()};
+ $('#pxUser').onchange=()=>{px.user=$('#pxUser').value.trim();save()};
+ $('#pxPass').onchange=()=>{px.pass=$('#pxPass').value;save()};
+ $('#pxOn').onchange=()=>{px.on=$('#pxOn').checked;save();status()};
+ $('#pxDns').onchange=()=>{px.dns=$('#pxDns').checked;save()};
+ $('#pxTest').onclick=()=>{if(!D?.childProcess)return toast('Test runs in the desktop app.');proxyTest()}}
 
 /* ---------- status / banner ---------- */
 function status(){const c=st.cfg;let ok=false,lbl='';
@@ -328,6 +344,7 @@ function status(){const c=st.cfg;let ok=false,lbl='';
  else if(c.engine==='groq'){ok=/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey);lbl=ok?'Groq Whisper':'Add a Groq key'}
  else{ok=!!c.localCmd;lbl='Local Whisper'}
  engineOk=ok;$('#engDot').classList.toggle('on',ok);$('#engLbl').textContent=lbl;
+ const pl=$('#pxLbl');if(pl)pl.textContent=proxyURL()?'Via SOCKS5 '+st.cfg.proxy.host+':'+st.cfg.proxy.port:'';
  $('#keyLbl').textContent=watcher?(wReady?'Hold '+st.cfg.holdKeys.map(keyName).join(' + '):'Starting key listener…'):full&&isWin()?'Key listener not running':regKey?'Hotkey '+regKey.replace('CmdOrCtrl',isWin()?'Ctrl':'Cmd'):'';
  banner()}
 function banner(){const b=$('#banner'),c=st.cfg;let h='';
@@ -491,7 +508,7 @@ const OVERLAY_PS=`param([string]$Flag)
 $cs=@'
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Drawing2D; using System.Runtime.InteropServices; using System.Windows.Forms;
 public class Pill : Form {
- public Pill(){ FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true; StartPosition=FormStartPosition.Manual; BackColor=Color.FromArgb(17,17,16); Width=152; Height=42; SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint,true); }
+ public Pill(){ FormBorderStyle=FormBorderStyle.None; ShowInTaskbar=false; TopMost=true; StartPosition=FormStartPosition.Manual; BackColor=Color.FromArgb(17,17,16); TransparencyKey=Color.White; Width=152; Height=42; SetStyle(ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint|ControlStyles.UserPaint,true); }
  protected override bool ShowWithoutActivation { get { return true; } }
  protected override CreateParams CreateParams { get { CreateParams cp=base.CreateParams; cp.ExStyle|=0x08000000|0x80|0x20; return cp; } }
  public void Round(){ GraphicsPath p=new GraphicsPath(); int r=Height; p.AddArc(0,0,r,r,90,180); p.AddArc(Width-r,0,r,r,270,180); p.CloseFigure(); Region=new Region(p); }
@@ -622,10 +639,25 @@ function toWav(chunks,rate){const len=chunks.reduce((a,c)=>a+c.length,0),all=new
  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
  new Uint8Array(b,44).set(new Uint8Array(pcm.buffer));return {bytes:new Uint8Array(b),secs:n/16000}}
 const wp=p=>isWin()?p.replace(/\//g,'\\'):p;
+
+/* ---------- proxy (SOCKS5) ---------- */
+function proxyURL(){const p=st.cfg.proxy||{};if(!p.on||!p.host)return '';
+ const sch=p.dns===false?'socks5':'socks5h';
+ const auth=p.user?encodeURIComponent(p.user)+':'+encodeURIComponent(p.pass||'')+'@':'';
+ return sch+'://'+auth+String(p.host).trim()+':'+(String(p.port||'').trim()||'1080')}
+function proxyArg(){const u=proxyURL();return u?' --proxy "'+u.replace(/["\r\n]/g,'')+'"':''}
+async function proxyTest(){const u=proxyURL();
+ if(!u)return toast('Proxy is off. Turn it on and fill in the host and port.');
+ setState('Testing proxy…');log('testing '+u);
+ const r=await D.childProcess.exec(`curl -s -S -m 15${proxyArg()} -o ${isWin()?'NUL':'/dev/null'} -w "%{http_code}" https://api.groq.com/openai/v1/models`,{timeout:20000});
+ const code=(r.stdout||'').trim();
+ if(r.code===0&&/^(200|401)$/.test(code)){log('proxy ok ('+code+')');toast('Proxy works — Groq is reachable through it.')}
+ else{const e=(r.stderr||r.stdout||'no response').trim().slice(0,160);log('proxy failed: '+e);toast('Proxy failed: '+e)}
+ status()}
 async function transcribe(wav){const c=st.cfg;let f=wav.path;if(!f){f=dir+'/rec.wav';await D.fs.writeFile(f,wav.bytes)}
  if(c.engine==='groq'){const hint=st.dict.map(d=>d.to).join(', ').replace(/[^\w ,.\-]/g,'').slice(0,400);
   const lang=c.lang!=='auto'?` -F "language=${c.lang}"`:'';
-  const cmd=`curl -s -S -X POST https://api.groq.com/openai/v1/audio/transcriptions -H "Authorization: Bearer ${c.groqKey}" -F "model=whisper-large-v3-turbo" -F "response_format=text"${lang} -F "prompt=${hint}" -F "file=@${wp(f)}"`;
+  const cmd=`curl -s -S${proxyArg()} -X POST https://api.groq.com/openai/v1/audio/transcriptions -H "Authorization: Bearer ${c.groqKey}" -F "model=whisper-large-v3-turbo" -F "response_format=text"${lang} -F "prompt=${hint}" -F "file=@${wp(f)}"`;
   const r=await D.childProcess.exec(cmd,{timeout:60000});const out=r.stdout.trim();
   if(r.code!==0||out.startsWith('{"error"'))throw new Error((out||r.stderr).slice(0,200)||'Groq request failed');return out}
  const r=await D.childProcess.exec(c.localCmd.split('{file}').join(wp(f)),{timeout:180000});
@@ -656,7 +688,7 @@ const fails={};
 async function groqChat(prompt,big){const c=st.cfg,model=big?'openai/gpt-oss-120b':'openai/gpt-oss-20b';
  if(c.engine!=='groq'||!full||!/^[A-Za-z0-9_\-]{20,}$/.test(c.groqKey)||(fails[model]||0)>=2)return null;
  const f=dir+'/chat.json';await D.fs.writeFile(f,JSON.stringify({model,temperature:0.2,reasoning_effort:'low',max_completion_tokens:2000,messages:[{role:'user',content:prompt}]}),'utf8');
- const r=await D.childProcess.exec(`curl -s -S -X POST https://api.groq.com/openai/v1/chat/completions -H "Authorization: Bearer ${c.groqKey}" -H "Content-Type: application/json" --data-binary "@${wp(f)}"`,{timeout:25000});
+ const r=await D.childProcess.exec(`curl -s -S${proxyArg()} -X POST https://api.groq.com/openai/v1/chat/completions -H "Authorization: Bearer ${c.groqKey}" -H "Content-Type: application/json" --data-binary "@${wp(f)}"`,{timeout:25000});
  let j;try{j=JSON.parse(r.stdout)}catch{fails[model]=(fails[model]||0)+1;throw new Error('bad reply from Groq')}
  const t=j.choices?.[0]?.message?.content;if(!t){fails[model]=(fails[model]||0)+1;throw new Error(j.error?.message||'empty reply')}
  return t.trim()}
@@ -716,15 +748,12 @@ async function setTray(){if(!D?.tray)return;try{if((await D.permissions.state('m
 async function regHotkey(){if(!D?.globalShortcut)return;try{if(regKey)await D.globalShortcut.unregister(regKey);regKey='';
  if((await D.permissions.state('shortcuts'))==='denied')return status();
  const ok=await D.globalShortcut.register(st.cfg.hotkey,()=>toggle());regKey=ok?st.cfg.hotkey:'';if(!ok)toast('That hotkey is taken. Try another in Settings.')}catch(e){toast('Hotkey not set: '+e.message)}status()}
-async function perms(){if(!D?.permissions){$('#perms').innerHTML='<span>Desktop app not installed</span>';return}
- const p=await D.permissions.state().catch(()=>({}));full=p['full-access']==='granted';
- $('#perms').innerHTML=['full-access'].map(k=>`<span>${esc(k.replace('-',' '))}: ${esc(p[k]||'?')}</span>`).join('')}
+async function perms(){if(!D?.permissions)return;
+ const p=await D.permissions.state().catch(()=>({}));full=p['full-access']==='granted'}
 async function grant(){try{await D.permissions.request(['full-access'])}catch(e){toast('Permission request failed: '+e.message)}await boot2()}
 async function boot2(){try{plat=await D.os.platform()}catch{}await perms();
  if(!full&&D?.permissions){try{await D.permissions.request(['full-access']);await perms()}catch(e){log('permission prompt: '+e.message)}}if(full){try{home=(await D.os.homedir()).replace(/\\/g,'/');dir=home+'/.voxa';await D.fs.mkdir(dir,{recursive:true});$('#dirLbl').textContent='Data folder: '+dir;await load();bindSettings();renderChips();renderRows();renderRecent()}catch(e){console.error(e)}}
  await startWatcher();startOverlay();showKey();setTray();status()}
-$('#permBtn').onclick=()=>D?.permissions?grant():toast('Install the desktop app first.');
-$('#manageBtn').onclick=()=>D?.permissions?D.permissions.manage().then(boot2).catch(e=>toast(e.message)):toast('Install the desktop app first.');
 $('#openDir').onclick=()=>full?D.shell.openPath(dir).catch(e=>toast(e.message)):toast('Needs desktop access.');
 $('#testPaste').onclick=()=>{if(!full)return toast('Needs desktop access.');toast('Click into another app — pasting in 3 seconds…');setTimeout(()=>paste('Hello from Voxa 👋'),3000)};
 
