@@ -13,6 +13,7 @@ This is a personal fork of [bennettc1213/voxa](https://github.com/bennettc1213/v
 ## [⬇ Download for Windows](../../releases/latest)
 
 Download **Voxa Setup 1.1.0.exe** under *Assets* to install, or **Voxa-Windows.zip** for a portable copy.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in this custom build.
 
 ## Features
 
